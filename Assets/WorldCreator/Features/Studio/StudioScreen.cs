@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using UnityEngine;
 using UnityEngine.InputSystem;
@@ -28,6 +29,12 @@ namespace WorldCreator.Studio
         public float LastRebuildMs { get; private set; }
 
         public Soundscape Sound { get; private set; }
+        private TownSounds townSounds;
+        private Birds birds;
+        /// <summary>The town as it stands.</summary>
+        public IReadOnlyList<Part> Parts { get; private set; } = new List<Part>();
+        /// <summary>Around all the houses; null while there are none.</summary>
+        public Bounds? TownBounds { get; private set; }
 
         /// <summary>Set while walking about; null while drawing.</summary>
         public Explorer Walker { get; private set; }
@@ -62,6 +69,10 @@ namespace WorldCreator.Studio
             bool own = Environment.GetCommandLineArgs() is string[] args &&
                        (Array.IndexOf(args, "-film") >= 0 || Array.IndexOf(args, "-benchmark") >= 0);
             Sound = Soundscape.Open(!own, own ? 9 : 0);
+            townSounds = new TownSounds(Sound);
+            townSounds.Changed(Parts, true);
+            birds = new Birds();
+            birds.Around(TownBounds);
         }
 
         /// <summary>Film and benchmark runs, and the Editor, have their own: never the player's.</summary>
@@ -118,10 +129,16 @@ namespace WorldCreator.Studio
 
         private void OnApplicationQuit() => Keep();
 
-        private void Start() => Benchmark.StartIfAsked(this);
+        private void Start()
+        {
+            Benchmark.StartIfAsked(this);
+            Film.StartIfAsked(this);
+        }
 
         private void Update()
         {
+            birds.Tick(Time.deltaTime);
+            townSounds.Tick(Orbit.Camera.transform.position, Walker != null);
             Keyboard keys = Keyboard.current;
             Mouse mouse = Mouse.current;
             if (Walker != null)
@@ -167,6 +184,19 @@ namespace WorldCreator.Studio
                 ? Mouse.current.position.ReadValue()
                 : new Vector2(Screen.width / 2f, Screen.height / 2f);
             Walker = Explorer.Enter(Orbit.Camera, pointer, View.Chunks, anew ? null : left);
+        }
+
+        /// <summary>Drop in at a chosen place (the film does).</summary>
+        public void DropAt(Spot at)
+        {
+            left = at;
+            DropIn(false);
+        }
+
+        public void Reseed(int seed)
+        {
+            Seed = seed;
+            Rebuild();
         }
 
         public void BackToDrawing()
@@ -232,11 +262,28 @@ namespace WorldCreator.Studio
             float started = Time.realtimeSinceStartup;
             var parts = TownGenerator.Generate(Clay, Seed);
             View.Show(parts);
+            Parts = parts;
             PartCount = parts.Count;
             HouseCount = 0;
+            Bounds? around = null;
+            var origin = new Vector3(Config.OriginX, Config.OriginY, Config.OriginZ);
             foreach (Part part in parts)
                 if (part.Kind == PartKind.Wall)
+                {
                     HouseCount++;
+                    Prim p = part.Prims[0];
+                    var house = new Bounds(origin + new Vector3(p.X, p.Y, p.Z), new Vector3(p.Sx, p.Sy, p.Sz));
+                    if (around is Bounds all)
+                    {
+                        all.Encapsulate(house);
+                        around = all;
+                    }
+                    else around = house;
+                }
+            TownBounds = around;
+            // Not there yet while the saved town is being loaded.
+            townSounds?.Changed(parts, false);
+            birds?.Around(around);
             LastRebuildMs = (Time.realtimeSinceStartup - started) * 1000f;
             lastRebuild = Time.unscaledTime;
             stale = false;

@@ -51,5 +51,7 @@ Assets/WorldCreator/
 The rules are ported from Cloud Town. Every decision is a hash of the seed and a name, so the same
 strokes and seed give the same town, and drawing elsewhere changes nothing already there.
 
+Film: run the build with `-film Films/town.mp4` (add `-batchmode` for no window); it records a scripted tour.
+
 Build: menu `World Creator > Build Linux`. Frame times: run the build with `-benchmark <folder>`.
 The scene is empty on purpose; everything is made in code.

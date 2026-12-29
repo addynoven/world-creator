@@ -44,5 +44,6 @@ Thumbs.db
 
 # Local pictures and agent scratch scripts
 /Shots/
+/Films/
 /AgentScripts/
 /.vscode/
