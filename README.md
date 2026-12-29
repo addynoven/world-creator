@@ -6,7 +6,11 @@ Play: `Builds/calm/WorldCreator.x86_64` (double-click).
 
 | Drawing | |
 |---|---|
-| drag | draw |
+| drag | build on what you point at: along the ground, one level up on a roof, out from a wall |
+| Shift while dragging | mouse up and down pulls a tower up or down |
+| Alt while dragging | a straight line along x or z, for streets |
+| [ / ] | smaller / bigger brush |
+| G | ground on and off (off: the town floats) |
 | right-drag / middle-drag / wheel | turn / slide / zoom |
 | E | erase on and off |
 | Ctrl+Z / Ctrl+Y | undo / redo |
@@ -30,8 +34,9 @@ Play: `Builds/calm/WorldCreator.x86_64` (double-click).
 The town and your spot are kept by themselves (`town.txt` in Unity's persistent data folder) and are
 there again next time.
 
-The sheet you draw on is the world plane most square-on to the view: from the side strokes go up,
-looking steeply down they spread flat.
+The level is fixed when a drag begins, so a stroke never jumps between heights. With the ground off,
+empty air builds on the level sheet through the middle of the view. Towns saved before there was
+ground open floating, as they were.
 
 ## Code
 

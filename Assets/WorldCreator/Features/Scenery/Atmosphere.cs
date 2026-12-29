@@ -29,7 +29,7 @@ namespace WorldCreator.Scenery
             Set("_ShadeGround", 0x5a426a);
             Shader.SetGlobalVector("_SunColor", (Vector4)(Rgb(0xffc486).linear * 1.6f));
             Shader.SetGlobalVector("_SunDirection", toSun);
-            Shader.SetGlobalFloat("_FogStart", 48f);
+            Shader.SetGlobalFloat("_FogStart", 75f);
             Shader.SetGlobalFloat("_FogDensity", 0.006f);
 
             RenderSettings.skybox = new Material(Resources.Load<Shader>("Sky"));

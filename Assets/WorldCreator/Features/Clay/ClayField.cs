@@ -55,6 +55,16 @@ namespace WorldCreator.Clay
             }
         }
 
+        /// <summary>Cells changed since <see cref="TakeDirty"/> was last asked.</summary>
+        private CellBounds? dirty;
+
+        public CellBounds? TakeDirty()
+        {
+            CellBounds? was = dirty;
+            dirty = null;
+            return was;
+        }
+
         /// <summary>Bumped whenever the field changes.</summary>
         public int Version { get; private set; }
 
@@ -76,8 +86,66 @@ namespace WorldCreator.Clay
             Apply(stroke);
         }
 
+        /// <summary>
+        /// Give the stroke being drawn a new line and new heights (pulling up a tower, a straight street):
+        /// what it had stamped is taken back and it is stamped afresh.
+        /// </summary>
+        public bool Reshape(IReadOnlyList<Point3> points, IReadOnlyList<float> heights)
+        {
+            if (current == null || !current.Stroke.IsSlab) return false;
+            Stroke s = current.Stroke;
+            if (Same(s, points, heights)) return false;
+            Restore(current);
+            current.Before.Clear();
+            s.Points.Clear();
+            s.Points.AddRange(points);
+            s.Heights.Clear();
+            s.Heights.AddRange(heights);
+            for (int i = 0; i < s.Points.Count; i++) Stamp(current, i);
+            Version++;
+            return true;
+        }
+
+        private static bool Same(Stroke s, IReadOnlyList<Point3> points, IReadOnlyList<float> heights)
+        {
+            if (s.Points.Count != points.Count) return false;
+            for (int i = 0; i < points.Count; i++)
+                if (!s.Points[i].Equals(points[i]) || s.Heights[i] != heights[i])
+                    return false;
+            return true;
+        }
+
+        private void Restore(Edit edit)
+        {
+            int i0 = Nx, j0 = Ny, k0 = Nz, i1 = -1, j1 = -1, k1 = -1;
+            foreach (KeyValuePair<int, float> cell in edit.Before)
+            {
+                d[cell.Key] = cell.Value;
+                acc[cell.Key] = Far;
+                int i = cell.Key % Nx, j = cell.Key / Nx % Ny, k = cell.Key / Nx / Ny;
+                i0 = Math.Min(i0, i);
+                j0 = Math.Min(j0, j);
+                k0 = Math.Min(k0, k);
+                i1 = Math.Max(i1, i);
+                j1 = Math.Max(j1, j);
+                k1 = Math.Max(k1, k);
+            }
+            Bounds = edit.BoundsBefore;
+            if (i1 >= 0) Touch(i0, j0, k0, i1, j1, k1);
+        }
+
+        private void Touch(int i0, int j0, int k0, int i1, int j1, int k1) =>
+            dirty = Union(dirty, i0, j0, k0, i1, j1, k1);
+
+        private static CellBounds Union(CellBounds? with, int i0, int j0, int k0, int i1, int j1, int k1) =>
+            with is CellBounds n
+                ? new CellBounds(Math.Min(i0, n.I0), Math.Min(j0, n.J0), Math.Min(k0, n.K0),
+                    Math.Max(i1, n.I1), Math.Max(j1, n.J1), Math.Max(k1, n.K1))
+                : new CellBounds(i0, j0, k0, i1, j1, k1);
+
         /// <summary>Add a point to the stroke being drawn. Points too close to the last one are ignored.</summary>
-        public bool Extend(Point3 p)
+        /// <param name="height">For a slab stroke: how high from here; by default as before.</param>
+        public bool Extend(Point3 p, float? height = null)
         {
             if (current == null) return false;
             Stroke s = current.Stroke;
@@ -85,6 +153,7 @@ namespace WorldCreator.Clay
             float dx = p.X - last.X, dy = p.Y - last.Y, dz = p.Z - last.Z;
             if (Math.Sqrt(dx * dx + dy * dy + dz * dz) < s.Radius * 0.16) return false;
             s.Points.Add(p);
+            s.Heights?.Add(height ?? s.Heights[s.Heights.Count - 1]);
             Stamp(current, s.Points.Count - 1);
             Version++;
             return true;
@@ -122,8 +191,7 @@ namespace WorldCreator.Clay
             if (done.Count == 0) return false;
             Edit edit = done[done.Count - 1];
             done.RemoveAt(done.Count - 1);
-            foreach (KeyValuePair<int, float> cell in edit.Before) d[cell.Key] = cell.Value;
-            Bounds = edit.BoundsBefore;
+            Restore(edit);
             undone.Push(edit.Stroke);
             Version++;
             return true;
@@ -153,6 +221,12 @@ namespace WorldCreator.Clay
             Point3 a = ToCell(s.Points[Math.Max(0, index - 1)]);
             Point3 b = ToCell(s.Points[index]);
             bool erase = s.Mode == StrokeMode.Erase;
+
+            if (s.IsSlab)
+            {
+                StampSlab(edit, a, b, s.Heights[index], erase);
+                return;
+            }
 
             // Round brush, squashed to a slab along the drawing axis.
             float across = erase ? s.Radius * 0.95f : Math.Min(s.Radius, Config.BrushDepthHalf);
@@ -184,17 +258,56 @@ namespace WorldCreator.Clay
                     // Distance to the segment measured in "brush space" (ellipsoid to unit sphere).
                     float ex = (px - abx * t) / rx, ey = (py - aby * t) / ry, ez = (pz - abz * t) / rz;
                     float v = ((float)Math.Sqrt(ex * ex + ey * ey + ez * ez) - 1f) * unit;
-                    if (v >= acc[idx]) continue;
-                    if (!edit.Before.TryGetValue(idx, out float old))
-                    {
-                        old = d[idx];
-                        edit.Before.Add(idx, old);
-                    }
-                    acc[idx] = v;
-                    d[idx] = erase ? -SmoothMin(-old, v) : SmoothMin(old, v);
+                    Write(edit, idx, v, erase);
                 }
             }
 
+            Touch(i0, j0, k0, i1, j1, k1);
+            if (!erase) Grow(i0, j0, k0, i1, j1, k1);
+        }
+
+        private void Write(Edit edit, int idx, float v, bool erase)
+        {
+            if (v >= acc[idx]) return;
+            if (!edit.Before.TryGetValue(idx, out float old))
+            {
+                old = d[idx];
+                edit.Before.Add(idx, old);
+            }
+            acc[idx] = v;
+            d[idx] = erase ? -SmoothMin(-old, v) : SmoothMin(old, v);
+        }
+
+        /// <summary>A level stroke: round seen from above, from its floor up to its height.</summary>
+        private void StampSlab(Edit edit, Point3 a, Point3 b, float height, bool erase)
+        {
+            float r = edit.Stroke.Radius, floor = b.Y, top = floor + height;
+            int i0 = Math.Max(0, Floor(Math.Min(a.X, b.X) - r - Reach));
+            int j0 = Math.Max(0, Floor(floor - Reach));
+            int k0 = Math.Max(0, Floor(Math.Min(a.Z, b.Z) - r - Reach));
+            int i1 = Math.Min(Nx - 1, Ceil(Math.Max(a.X, b.X) + r + Reach));
+            int j1 = Math.Min(Ny - 1, Ceil(top + Reach));
+            int k1 = Math.Min(Nz - 1, Ceil(Math.Max(a.Z, b.Z) + r + Reach));
+            if (i1 < i0 || j1 < j0 || k1 < k0) return;
+
+            float abx = b.X - a.X, abz = b.Z - a.Z, len2 = Math.Max(abx * abx + abz * abz, 1e-9f);
+            for (int k = k0; k <= k1; k++)
+            for (int i = i0; i <= i1; i++)
+            {
+                float px = i + 0.5f - a.X, pz = k + 0.5f - a.Z;
+                float t = (px * abx + pz * abz) / len2;
+                t = t < 0f ? 0f : t > 1f ? 1f : t;
+                float ex = px - abx * t, ez = pz - abz * t;
+                float side = (float)Math.Sqrt(ex * ex + ez * ez) - r;
+                if (side > Reach) continue;
+                for (int j = j0; j <= j1; j++)
+                {
+                    float v = Math.Max(side, Math.Max(floor - (j + 0.5f), j + 0.5f - top));
+                    Write(edit, (k * Ny + j) * Nx + i, v, erase);
+                }
+            }
+
+            Touch(i0, j0, k0, i1, j1, k1);
             if (!erase) Grow(i0, j0, k0, i1, j1, k1);
         }
 

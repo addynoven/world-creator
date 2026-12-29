@@ -24,6 +24,8 @@ namespace WorldCreator.Core
         private static readonly CultureInfo Plain = CultureInfo.InvariantCulture;
 
         public int Seed;
+        /// <summary>Saves from before there was ground say nothing: those towns float.</summary>
+        public bool Ground;
         public List<Stroke> Strokes = new List<Stroke>();
         public SavedSpot? Spot;
 
@@ -31,12 +33,18 @@ namespace WorldCreator.Core
         {
             var text = new StringBuilder(Head).Append('\n');
             text.Append("seed ").Append(Seed.ToString(Plain)).Append('\n');
+            text.Append("ground ").Append(Ground ? '1' : '0').Append('\n');
             foreach (Stroke s in Strokes)
             {
-                text.Append("stroke ").Append(s.Mode == StrokeMode.Erase ? 'E' : 'D').Append(' ').Append(s.Axis)
-                    .Append(' ').Append(Number(s.Radius));
-                foreach (Point3 p in s.Points)
+                text.Append(s.IsSlab ? "slab " : "stroke ").Append(s.Mode == StrokeMode.Erase ? 'E' : 'D');
+                if (!s.IsSlab) text.Append(' ').Append(s.Axis);
+                text.Append(' ').Append(Number(s.Radius));
+                for (int i = 0; i < s.Points.Count; i++)
+                {
+                    Point3 p = s.Points[i];
                     text.Append(' ').Append(Number(p.X)).Append(' ').Append(Number(p.Y)).Append(' ').Append(Number(p.Z));
+                    if (s.IsSlab) text.Append(' ').Append(Number(s.Heights[i]));
+                }
                 text.Append('\n');
             }
             if (Spot is SavedSpot at)
@@ -72,6 +80,23 @@ namespace WorldCreator.Core
                         for (int i = 4; i < w.Length; i += 3)
                             stroke.Points.Add(new Point3(Value(w[i]), Value(w[i + 1]), Value(w[i + 2])));
                         save.Strokes.Add(stroke);
+                        break;
+                    case "ground" when w.Length == 2 && (w[1] == "0" || w[1] == "1"):
+                        save.Ground = w[1] == "1";
+                        break;
+                    case "slab" when w.Length >= 7 && (w.Length - 3) % 4 == 0 && (w[1] == "D" || w[1] == "E"):
+                        float wide = Value(w[2]);
+                        if (wide <= 0f || wide > 20f) throw new FormatException("radius");
+                        var slab = new Stroke(w[1] == "E" ? StrokeMode.Erase : StrokeMode.Draw, 1, wide)
+                        {
+                            Heights = new List<float>()
+                        };
+                        for (int i = 3; i < w.Length; i += 4)
+                        {
+                            slab.Points.Add(new Point3(Value(w[i]), Value(w[i + 1]), Value(w[i + 2])));
+                            slab.Heights.Add(Value(w[i + 3]));
+                        }
+                        save.Strokes.Add(slab);
                         break;
                     case "spot" when w.Length == 8:
                         save.Spot = new SavedSpot

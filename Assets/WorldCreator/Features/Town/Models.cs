@@ -53,7 +53,10 @@ namespace WorldCreator.Town
         Bridge,
         Tree,
         Rock,
-        Lantern
+        Lantern,
+        Paving,
+        Bench,
+        Well
     }
 
     /// <summary>A named group of primitives, e.g. a balcony = slab + railing + pot.</summary>
@@ -71,7 +74,11 @@ namespace WorldCreator.Town
         }
 
         /// <summary>Changes whenever any primitive changes.</summary>
-        public int ContentHash()
+        public int ContentHash() => hashed ?? (hashed = Sum()).Value;
+
+        private int? hashed;
+
+        private int Sum()
         {
             unchecked
             {

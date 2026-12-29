@@ -19,9 +19,13 @@ namespace WorldCreator.Town
             public double Rank;
         }
 
-        public static void Build(Context ctx, IReadOnlyList<Box> boxes)
+        public static void Build(Context ctx, IReadOnlyList<Box> boxes) => Build(ctx, boxes, ctx.Occ.I0, ctx.Occ.J0,
+            ctx.Occ.K0, ctx.Occ.Ni, ctx.Occ.Nj, ctx.Occ.Nk);
+
+        /// <summary>Looking only within the given cells, which hold every house.</summary>
+        public static void Build(Context ctx, IReadOnlyList<Box> boxes, int i0, int j0, int k0, int ni, int nj, int nk)
         {
-            List<Candidate> found = Find(ctx, boxes);
+            List<Candidate> found = Find(ctx, boxes, i0, j0, k0, ni, nj, nk);
             // A candidate is built unless a higher ranked one is close by. Ranks come from the hash,
             // so the answer does not depend on scan order or on anything far away.
             foreach (Candidate c in found)
@@ -41,17 +45,18 @@ namespace WorldCreator.Town
             }
         }
 
-        private static List<Candidate> Find(Context ctx, IReadOnlyList<Box> boxes)
+        private static List<Candidate> Find(Context ctx, IReadOnlyList<Box> boxes, int i0, int j0, int k0, int ni, int nj,
+            int nk)
         {
             Occupancy occ = ctx.Occ;
             var found = new List<Candidate>();
             for (int pass = 0; pass < 2; pass++)
             {
                 bool alongX = pass == 0;
-                int a0 = alongX ? occ.I0 : occ.K0, an = alongX ? occ.Ni : occ.Nk;
-                int b0 = alongX ? occ.K0 : occ.I0, bn = alongX ? occ.Nk : occ.Ni;
+                int a0 = alongX ? i0 : k0, an = alongX ? ni : nk;
+                int b0 = alongX ? k0 : i0, bn = alongX ? nk : ni;
                 int At(int a, int y, int row) => alongX ? occ.At(a, y, row) : occ.At(row, y, a);
-                for (int y = occ.J0; y < occ.J0 + occ.Nj; y++)
+                for (int y = j0; y < j0 + nj; y++)
                 for (int row = b0; row < b0 + bn; row++)
                 {
                     int last = int.MinValue;

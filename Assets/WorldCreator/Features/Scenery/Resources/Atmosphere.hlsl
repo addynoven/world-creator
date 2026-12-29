@@ -49,7 +49,9 @@ float3 ApplyHaze(float3 color, float3 positionWS)
     float3 toPoint = positionWS - _WorldSpaceCameraPos;
     float dist = length(toPoint);
     float3 dir = toPoint / max(dist, 1e-4);
-    float amount = 1.0 - exp(-max(0.0, dist - _FogStart) * _FogDensity);
+    // From high up the air is clearer, or a whole city turns pale and flat.
+    float clear = _FogStart + max(0.0, _WorldSpaceCameraPos.y - 8.0) * 2.0;
+    float amount = 1.0 - exp(-max(0.0, dist - clear) * _FogDensity);
     color = lerp(color, HazeColor(dir), amount);
     // Mist pools underneath the floating town.
     float low = saturate((-positionWS.y - 11.0) / 22.0);

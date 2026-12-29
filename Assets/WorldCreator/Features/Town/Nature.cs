@@ -65,6 +65,12 @@ namespace WorldCreator.Town
                     prims.Add(new Prim(Shape.Box, i + 0.1f, b.J - 0.5f, k + 0.1f, 0.06f, 1f, 0.06f, ctx.Look.Leaves[0]));
             }
             if (open == 0) return;
+            // Over the land nothing hangs: only the floor boards, and none at street level.
+            if (ctx.Ground)
+            {
+                if (b.J <= Streets.Level) return;
+                prims.Clear();
+            }
             prims.Add(new Prim(Shape.Box, b.I + b.W / 2f, b.J - 0.05f, b.K + b.D / 2f,
                 b.W + 0.2f, 0.12f, b.D + 0.2f, ctx.Look.Wood));
             ctx.Add(b.Id + ":under", PartKind.Rock, prims);

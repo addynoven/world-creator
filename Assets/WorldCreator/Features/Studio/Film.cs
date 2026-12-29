@@ -5,7 +5,6 @@ using UnityEngine;
 using WorldCreator.Core;
 using WorldCreator.Explore;
 using WorldCreator.Scenery;
-using WorldCreator.Town;
 
 namespace WorldCreator.Studio
 {
@@ -13,22 +12,45 @@ namespace WorldCreator.Studio
     internal sealed class Film : MonoBehaviour
     {
         private const float Dt = 1f / 60f;
-        /// <summary>A seed whose town has a long bridge and a good flight of stairs for these strokes.</summary>
-        private const int Seed = 19;
-        /// <summary>The middle of what gets drawn.</summary>
-        private static readonly Vector3 Middle = new Vector3(-6, 0, 0);
-        private static readonly float[][] First =
+
+        private struct Line
         {
-            new float[] { -17, -2, -14, -1.5f, -11, -2 },
-            new float[] { 0, -2, 3, -1, 5, -2 },
-            new float[] { -16, -1, -16, 3 },
-            new float[] { -6, -9, -2, -8, 1, -9 }
+            public float X0, Z0, X1, Z1, Floor, Height, Radius, Seconds;
+
+            public Line(float x0, float z0, float x1, float z1, float floor, float height, float radius,
+                float seconds)
+            {
+                X0 = x0;
+                Z0 = z0;
+                X1 = x1;
+                Z1 = z1;
+                Floor = floor;
+                Height = height;
+                Radius = radius;
+                Seconds = seconds;
+            }
+        }
+
+        // Two rows with a street between them, then a row behind each.
+        private static readonly Line[] District =
+        {
+            new Line(-21, -6, 21, -6, 0, 2, 3f, 2.2f),
+            new Line(21, 6, -21, 6, 0, 2, 3f, 2.2f),
+            new Line(-17, -15, 15, -15, 0, 2, 3.5f, 1.7f),
+            new Line(16, 15, -15, 15, 0, 3, 3.5f, 1.7f)
         };
-        private static readonly float[] Last = { -5, 4, -3, 5, -1, 4 };
+        private static readonly Line[] Towers =
+        {
+            new Line(-8, 12, -8, 12, 0, 13, 3f, 2.4f),
+            new Line(10, -12, 10, -12, 0, 17, 3f, 2.6f)
+        };
+        private static readonly Line Out = new Line(12.5f, -12, 19, -12, 8, 2, 2.2f, 2.2f);
+        private static readonly Line Last = new Line(-27, -4, -27, 6, 0, 3, 2.8f, 2.2f);
+        private static readonly Vector3 Middle = new Vector3(0, 3, 0);
 
         private StudioScreen studio;
         private Recorder record;
-        private Transform brush;
+        private BrushMark mark;
         private Controls command;
         private float veil;
         private int inWall;
@@ -49,92 +71,97 @@ namespace WorldCreator.Studio
             QualitySettings.vSyncCount = 0;
             Application.targetFrameRate = -1;
             studio.Orbit.Camera.enabled = false; // rendered by hand, once a frame
+            mark = new BrushMark();
+            Time.captureFramerate = 60;
+
+            // The finished city first, so the best picture is at the start.
+            foreach (Line line in District) Lay(line);
+            foreach (Line line in Towers) Lay(line);
+            Lay(Out);
+            studio.Rebuild();
+            Orbit(-38, 17, 74);
+            for (int i = 0; i < 150; i++) yield return null;
             record = new Recorder(path);
-            var dot = new GameObject("Brush");
-            dot.AddComponent<MeshFilter>().sharedMesh =
-                PrimMesh.Make(new Prim(Shape.Ball, 0, 0, 0, 0.55f, 0.55f, 0.55f, 0xffe0b0, 0, true));
-            dot.AddComponent<MeshRenderer>().sharedMaterial = PrimMesh.NewMaterial();
-            brush = dot.transform;
-            brush.localScale = Vector3.zero;
+            yield return Frames(3.2f, t => Orbit(Mathf.Lerp(-38, -24, t), Mathf.Lerp(17, 20, t), Mathf.Lerp(74, 64, t)));
+            yield return FadeOut();
 
-            studio.Reseed(Seed);
-            // An empty sky.
-            yield return Frames(4.5f, t => Orbit(Mathf.Lerp(-36, -24, t), Mathf.Lerp(1, 13, t), 40));
-            // A town in a few strokes.
-            for (int n = 0; n < First.Length; n++)
+            // Bare land; a district painted onto it.
+            while (studio.Clay.Undo()) { }
+            studio.Rebuild();
+            Orbit(-20, 42, 66);
+            yield return FadeIn(t => { });
+            for (int n = 0; n < District.Length; n++)
             {
-                float yaw = -24 + n * 4;
-                yield return Draw(First[n], 2.1f, t => Orbit(yaw + 4 * t, 13, 40));
-                yield return Frames(0.5f, t => { });
+                float yaw = -20 + n * 5;
+                yield return Draw(District[n], t => Orbit(yaw + 5 * t, 42, 66));
             }
-            yield return Frames(3f, t => Orbit(-8 + 6 * t, Mathf.Lerp(13, 10, t), Mathf.Lerp(40, 32, t)));
+            // Towers pulled up, a room built out from a wall.
+            for (int n = 0; n < Towers.Length; n++)
+            {
+                float yaw = n * 6;
+                yield return Pull(Towers[n], t => Orbit(yaw + 6 * t, Mathf.Lerp(32, 26, t), 66));
+            }
+            yield return Draw(Out, t => Orbit(12 + 4 * t, 24, 58));
+            // Turn round it, so the depth is plain.
+            yield return Frames(4f, t => Orbit(Mathf.Lerp(16, 80, t), Mathf.Lerp(24, 18, t), Mathf.Lerp(58, 56, t)));
 
-            // Down into it: up some stairs, then along the longest street to where the sky is open.
-            List<Vector3> stairs = Plan(7f, 20f, false), street = Plan(18f, 0f, true);
-            // Its first steps are behind a tree.
-            street.RemoveRange(0, Mathf.Min(18, street.Count / 4));
-            Debug.Log($"film: stairs {Length(stairs):F1} units, {stairs[stairs.Count - 1].y - stairs[0].y:F1} up, " +
-                      $"street {Length(street):F1} units");
+            // Into the street.
+            var way = new List<Vector3>();
+            for (float x = -19f; x <= -3f; x += 0.08f) way.Add(new Vector3(x, 0.03f, 0f));
             yield return FadeOut();
-            Start(stairs);
+            studio.DropAt(new Spot { Position = way[0], Yaw = 90, Facing = 90, Pitch = 8 });
+            Steer();
             yield return FadeIn(t => { });
-            yield return Frames(0.8f, t => { });
-            yield return Walk(stairs);
-            yield return Frames(1.2f, t => command = default);
-            yield return FadeOut();
-            studio.BackToDrawing();
-            Start(street);
-            yield return FadeIn(t => { });
-            yield return Frames(0.6f, t => { });
-            yield return Walk(street);
-            yield return Frames(0.8f, t => command = default);
+            yield return Walk(way);
+            yield return Frames(0.6f, t => command = default);
 
-            // A super jump, and at the top of it, flight.
             command = new Controls { Space = true, SpacePressed = true, Shift = true };
             yield return Frames(1.15f, t => { });
             command = new Controls { FlyPressed = true };
             yield return Frames(Dt, t => { });
             Bounds town = studio.TownBounds.Value;
-            yield return Fly(town, 15f);
-            yield return Frames(1.5f, t => Hover(town, 0f));
+            yield return Frames(14f, t => Hover(town, 0.85f));
+            yield return Frames(0.8f, t => Hover(town, 0f));
 
-            // Back to drawing for one more house.
+            // One more house.
             yield return FadeOut();
             studio.BackToDrawing();
-            Orbit(-6, 12, 38);
+            Orbit(58, 34, 62);
             yield return FadeIn(t => { });
-            yield return Draw(Last, 2.2f, t => Orbit(-6 + 3 * t, 12, 38));
-            yield return Frames(1.8f, t => Orbit(-3 + 2 * t, 12, 38));
+            yield return Draw(Last, t => Orbit(58 + 6 * t, 34, 62));
+            yield return Frames(0.8f, t => { });
 
-            // And back at the same spot.
+            // Back at the same spot.
             yield return FadeOut();
             studio.DropIn(false);
             Steer();
             yield return FadeIn(t => Hover(town, 0f));
-            yield return Frames(3.5f, t => Hover(studio.TownBounds.Value, 0.25f * Mathf.SmoothStep(0, 1, t)));
+            yield return Frames(2.6f, t => Hover(town, 0.3f * t));
 
             // The last wide view.
             yield return FadeOut();
             studio.BackToDrawing();
-            Orbit(-26, 8, 38);
+            Orbit(-44, 14, 66);
             yield return FadeIn(t => { });
             yield return Frames(5.5f, t =>
-                Orbit(Mathf.Lerp(-26, -10, t), Mathf.Lerp(8, 17, t), Mathf.Lerp(38, 62, t)));
-            yield return Frames(1.2f, t => veil = t);
+                Orbit(Mathf.Lerp(-44, -18, t), Mathf.Lerp(14, 21, t), Mathf.Lerp(66, 92, t)));
+            yield return Frames(1f, t => veil = t);
 
             record.Finish();
             Debug.Log($"film: {record.Frames} frames, {record.Frames / 60f:F1} s, camera near a surface in {inWall}");
             Application.Quit();
         }
 
-        /// <summary>Stand at the start of a way, looking along it.</summary>
-        private void Start(List<Vector3> way)
+        private static Stroke Slab(Line line, float height) => Stroke.Slab(StrokeMode.Draw, line.Radius,
+            new Point3(line.X0, line.Floor, line.Z0), height);
+
+        private void Lay(Line line)
         {
-            Vector3 ahead = way[Mathf.Min(14, way.Count - 1)] - way[0];
-            float heading = Mathf.Atan2(ahead.x, ahead.z) * Mathf.Rad2Deg;
-            command = default;
-            studio.DropAt(new Spot { Position = way[0], Yaw = heading, Facing = heading, Pitch = 18 });
-            Steer();
+            Stroke stroke = Slab(line, line.Height);
+            stroke.Points.Add(new Point3(line.X1, line.Floor, line.Z1));
+            stroke.Heights.Add(line.Height);
+            studio.Clay.Begin(stroke);
+            studio.Clay.End();
         }
 
         /// <summary>Run for some seconds, recording; <paramref name="each"/> gets the eased progress, 0 to 1.</summary>
@@ -156,9 +183,9 @@ namespace WorldCreator.Studio
             record.Take(camera, veil);
         }
 
-        private IEnumerator FadeOut() => Frames(0.6f, t => veil = t);
+        private IEnumerator FadeOut() => Frames(0.5f, t => veil = t);
 
-        private IEnumerator FadeIn(Action<float> each) => Frames(0.7f, t =>
+        private IEnumerator FadeIn(Action<float> each) => Frames(0.5f, t =>
         {
             veil = 1 - t;
             each(t);
@@ -167,67 +194,45 @@ namespace WorldCreator.Studio
         private void Orbit(float yaw, float pitch, float distance) =>
             studio.Orbit.Place(yaw, pitch, distance, Middle);
 
-        /// <summary>One stroke, drawn as a hand would, with a small light where the brush is.</summary>
-        private IEnumerator Draw(float[] xy, float seconds, Action<float> camera)
-        {
-            Vector2 At(float t)
-            {
-                int parts = xy.Length / 2 - 1;
-                int i = Mathf.Min((int)(t * parts), parts - 1);
-                float f = t * parts - i;
-                return Vector2.Lerp(new Vector2(xy[i * 2], xy[i * 2 + 1]), new Vector2(xy[i * 2 + 2], xy[i * 2 + 3]), f);
-            }
+        private void Mark(Vector3 at, float radius, float height) =>
+            mark.Show(at, radius, height, false, Vector3.zero, Vector3.zero, at.y < 0.5f,
+                Vector3.Distance(studio.Orbit.Camera.transform.position, at) * 0.0035f);
 
-            studio.Clay.Begin(new Stroke(StrokeMode.Draw, 2, Config.BrushRadius, new Point3(xy[0], xy[1], 0)));
+        /// <summary>One stroke painted as a hand would, the brush outline going with it.</summary>
+        private IEnumerator Draw(Line line, Action<float> camera)
+        {
+            studio.Clay.Begin(Slab(line, line.Height));
             studio.Rebuild();
             int frame = 0;
-            yield return Frames(seconds, t =>
+            yield return Frames(line.Seconds, t =>
             {
-                Vector2 p = At(t);
-                studio.Clay.Extend(new Point3(p.x, p.y, 0));
+                float x = Mathf.Lerp(line.X0, line.X1, t), z = Mathf.Lerp(line.Z0, line.Z1, t);
+                studio.Clay.Extend(new Point3(x, line.Floor, z), line.Height);
                 if (++frame % 6 == 0) studio.Rebuild();
                 camera(t);
-                brush.position = new Vector3(p.x, p.y, -3.4f);
-                brush.localScale = Vector3.one * Mathf.Sin(Mathf.PI * t);
+                Mark(new Vector3(x, line.Floor, z), line.Radius, line.Height);
             });
             studio.Clay.End();
             studio.Rebuild();
-            brush.localScale = Vector3.zero;
+            mark.Hide();
         }
 
-        /// <summary>Colliders for a moment, to find the way; the walker makes its own.</summary>
-        private List<Vector3> Plan(float length, float climbing, bool openAbove)
+        /// <summary>A tower pulled up out of the ground.</summary>
+        private IEnumerator Pull(Line line, Action<float> camera)
         {
-            var colliders = new List<MeshCollider>();
-            foreach (MeshFilter chunk in studio.View.Chunks)
+            studio.Clay.Begin(Slab(line, 1));
+            studio.Rebuild();
+            var at = new[] { new Point3(line.X0, line.Floor, line.Z0) };
+            yield return Frames(line.Seconds, t =>
             {
-                var collider = chunk.gameObject.AddComponent<MeshCollider>();
-                collider.sharedMesh = chunk.sharedMesh;
-                colliders.Add(collider);
-            }
-            Physics.SyncTransforms();
-            var origin = new Vector3(Config.OriginX, Config.OriginY, Config.OriginZ);
-            var starts = new List<Vector3>();
-            foreach (Part part in studio.Parts)
-            {
-                if (part.Kind != PartKind.Stair && part.Kind != PartKind.Bridge && part.Kind != PartKind.Tree) continue;
-                Prim p = part.Prims[0];
-                var at = new Vector3(p.X, p.Y, p.Z) + origin;
-                starts.Add(at);
-                if (part.Kind == PartKind.Tree)
-                    for (int i = 0; i < 4; i++)
-                        starts.Add(at + Quaternion.Euler(0, i * 90, 0) * Vector3.forward * 0.6f);
-            }
-            List<Vector3> way = Route.Find(starts, length, climbing, openAbove);
-            foreach (MeshCollider collider in colliders) DestroyImmediate(collider);
-            return way;
-        }
-
-        private static float Length(List<Vector3> way)
-        {
-            float sum = 0;
-            for (int i = 1; i < way.Count; i++) sum += Vector3.Distance(way[i - 1], way[i]);
-            return sum;
+                float height = Mathf.Round(Mathf.Lerp(1, line.Height, t));
+                if (studio.Clay.Reshape(at, new[] { height })) studio.Rebuild();
+                camera(t);
+                Mark(new Vector3(line.X0, line.Floor, line.Z0), line.Radius, height);
+            });
+            studio.Clay.End();
+            studio.Rebuild();
+            mark.Hide();
         }
 
         private void Steer() => studio.Walker.Drive = () =>
@@ -243,7 +248,7 @@ namespace WorldCreator.Studio
         {
             int next = 1, stuck = 0, skips = 0, frames = 0;
             float turning = 0f;
-            while (next < way.Count && skips < 3 && frames < 60 * 12)
+            while (next < way.Count && skips < 3 && frames < 60 * 9)
             {
                 yield return null;
                 frames++;
@@ -252,9 +257,9 @@ namespace WorldCreator.Studio
                 int before = next;
                 while (next < way.Count && Flat(way[next] - at).magnitude < 0.16f) next++;
                 stuck = next == before ? stuck + 1 : 0;
-                if (stuck > 45)
+                if (stuck > 30)
                 {
-                    next += 4;
+                    next += 12;
                     stuck = 0;
                     skips++;
                 }
@@ -262,45 +267,44 @@ namespace WorldCreator.Studio
                 {
                     Spot here = walker.Here;
                     Vector3 to = Flat(way[next] - at).normalized;
-                    Vector3 far = Flat(way[Mathf.Min(next + 24, way.Count - 1)] - at);
-                    float wanted = far.sqrMagnitude > 0.04f ? Mathf.Atan2(far.x, far.z) * Mathf.Rad2Deg : here.Yaw;
-                    float yaw = Mathf.SmoothDampAngle(here.Yaw, wanted, ref turning, 0.7f, 80f, Dt);
+                    // A gentle look from side to side, as someone strolling.
+                    float wanted = 90f + Mathf.Sin(frames * Dt * 0.9f) * 14f;
+                    float yaw = Mathf.SmoothDampAngle(here.Yaw, wanted, ref turning, 0.6f, 60f, Dt);
                     Vector3 local = Quaternion.Euler(0, -yaw, 0) * to;
                     command.Stick = new Vector2(local.x, local.z);
-                    command.Turn = new Vector2(Mathf.DeltaAngle(here.Yaw, yaw), (20f - here.Pitch) * 0.03f);
+                    command.Turn = new Vector2(Mathf.DeltaAngle(here.Yaw, yaw), (8f - here.Pitch) * 0.03f);
                 }
                 Take();
             }
             command = default;
-            Debug.Log($"film: walked {frames / 60f:F1} s, {next} of {way.Count} points, skipped {skips}, " +
-                      $"{Vector3.Distance(studio.Walker.Position, way[way.Count - 1]):F1} from the end");
+            Debug.Log($"film: walked {frames / 60f:F1} s, skipped {skips}");
         }
 
         private static Vector3 Flat(Vector3 v) => new Vector3(v.x, 0, v.z);
 
         /// <summary>Round the town on a wide oval, looking in at it.</summary>
-        private IEnumerator Fly(Bounds town, float seconds) => Frames(seconds, t => Hover(town, 0.8f));
-
         private void Hover(Bounds town, float pace)
         {
             Explorer walker = studio.Walker;
             Spot here = walker.Here;
             Vector3 at = walker.Position;
-            float a = town.extents.x + 7f, b = town.extents.z + 13f;
+            float a = town.extents.x + 6f, b = town.extents.z + 10f;
             Vector3 from = at - town.center;
             float angle = Mathf.Atan2(from.z / b, from.x / a);
             var on = new Vector3(Mathf.Cos(angle) * a, 0, Mathf.Sin(angle) * b);
             var along = new Vector3(-Mathf.Sin(angle) * a, 0, Mathf.Cos(angle) * b);
             float height = town.max.y + 1.5f;
             // Climb clear of the roofs before going anywhere.
-            bool clear = at.y > town.max.y + 0.5f;
-            Vector3 wish = clear ? along.normalized * pace + Vector3.ClampMagnitude(on - Flat(from), 6f) * (pace * 0.15f)
+            bool clear = at.y > town.max.y;
+            Vector3 wish = clear
+                ? along.normalized * pace + Vector3.ClampMagnitude(on - Flat(from), 6f) * (pace * 0.15f)
                 : Vector3.zero;
 
             Vector3 look = town.center - at;
-            float yaw = Mathf.MoveTowardsAngle(here.Yaw, Mathf.Atan2(look.x, look.z) * Mathf.Rad2Deg,
-                Mathf.Min(55f, Mathf.Abs(Mathf.DeltaAngle(here.Yaw, Mathf.Atan2(look.x, look.z) * Mathf.Rad2Deg)) * 1.2f) * Dt);
-            float pitch = Mathf.Clamp(Mathf.Atan2(-look.y, Flat(look).magnitude) * Mathf.Rad2Deg, 4f, 24f);
+            float wanted = Mathf.Atan2(look.x, look.z) * Mathf.Rad2Deg;
+            float yaw = Mathf.MoveTowardsAngle(here.Yaw, wanted,
+                Mathf.Min(55f, Mathf.Abs(Mathf.DeltaAngle(here.Yaw, wanted)) * 1.2f) * Dt);
+            float pitch = Mathf.Clamp(Mathf.Atan2(-look.y, Flat(look).magnitude) * Mathf.Rad2Deg, 4f, 26f);
             Vector3 local = Quaternion.Euler(0, -yaw, 0) * Vector3.ClampMagnitude(wish, 1f);
             command.Stick = new Vector2(local.x, local.z);
             command.Turn = new Vector2(Mathf.DeltaAngle(here.Yaw, yaw), (pitch - here.Pitch) * 0.02f);

@@ -45,6 +45,8 @@ namespace WorldCreator.Town
         public int Seed;
         public Look Look;
         public Occupancy Occ;
+        /// <summary>The town stands on the land instead of floating.</summary>
+        public bool Ground;
         public readonly List<Part> Parts = new List<Part>();
 
         /// <summary>Random number for a named decision, stable for a given seed.</summary>

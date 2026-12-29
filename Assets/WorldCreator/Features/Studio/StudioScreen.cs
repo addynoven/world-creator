@@ -43,8 +43,12 @@ namespace WorldCreator.Studio
         private Spot? left;
         private bool stale;
         private float lastRebuild;
-        private int axis;
-        private float planeAt;
+        private Brush brush;
+        private Ground ground;
+        /// <summary>The town's parts, kept up to date tile by tile.</summary>
+        public TownBuilder Builder { get; } = new TownBuilder();
+        /// <summary>The town stands on the land (G), or floats.</summary>
+        public bool OnGround { get; private set; } = true;
         private GUIStyle help;
         /// <summary>The file the town is kept in.</summary>
         private string keep;
@@ -64,6 +68,8 @@ namespace WorldCreator.Studio
             Clay = new ClayField();
             View = new TownView();
             Orbit = new OrbitCamera(camera);
+            ground = new Ground();
+            brush = new Brush(this);
             keep = SaveFile();
             Load();
             bool own = Environment.GetCommandLineArgs() is string[] args &&
@@ -95,6 +101,7 @@ namespace WorldCreator.Studio
             Save save = Save.FromFile(keep);
             if (save == null) return;
             Seed = save.Seed;
+            SetGround(save.Ground);
             Clay.Load(save.Strokes);
             if (save.Spot is SavedSpot at)
                 left = new Spot
@@ -106,11 +113,21 @@ namespace WorldCreator.Studio
             unsaved = false;
         }
 
+        private void SetGround(bool on)
+        {
+            OnGround = on;
+            ground.Shown = on;
+            stale = true;
+        }
+
+        /// <summary>The clay changed: build again soon.</summary>
+        public void Changed() => stale = true;
+
         private void Keep()
         {
             unsaved = false;
             Spot? at = Walker != null ? Walker.Here : left;
-            var save = new Save { Seed = Seed, Strokes = Clay.Strokes() };
+            var save = new Save { Seed = Seed, Ground = OnGround, Strokes = Clay.Strokes() };
             if (at is Spot s)
                 save.Spot = new SavedSpot
                 {
@@ -151,7 +168,7 @@ namespace WorldCreator.Studio
                 return;
             }
             if (keys != null) ReadKeys(keys);
-            if (mouse != null) ReadMouse(mouse);
+            if (mouse != null) ReadMouse(mouse, keys);
             Orbit.Tick(Time.unscaledDeltaTime);
             if (stale && (!Clay.IsStroking || Time.unscaledTime - lastRebuild >= RebuildEvery)) Rebuild();
             View.Tick();
@@ -168,6 +185,9 @@ namespace WorldCreator.Studio
             if (keys.spaceKey.wasPressedThisFrame) DropIn(keys.shiftKey.isPressed);
             if (keys.eKey.wasPressedThisFrame) Erasing = !Erasing;
             if (keys.hKey.wasPressedThisFrame) HelpShown = !HelpShown;
+            if (keys.gKey.wasPressedThisFrame) SetGround(!OnGround);
+            if (keys.leftBracketKey.wasPressedThisFrame) brush.Resize(-1);
+            if (keys.rightBracketKey.wasPressedThisFrame) brush.Resize(1);
             if (keys.rKey.wasPressedThisFrame)
             {
                 Seed = UnityEngine.Random.Range(0, 16384);
@@ -183,7 +203,8 @@ namespace WorldCreator.Studio
             Vector2 pointer = Mouse.current != null
                 ? Mouse.current.position.ReadValue()
                 : new Vector2(Screen.width / 2f, Screen.height / 2f);
-            Walker = Explorer.Enter(Orbit.Camera, pointer, View.Chunks, anew ? null : left);
+            brush.Hide();
+            Walker = Explorer.Enter(Orbit.Camera, pointer, Walkable(), anew ? null : left);
         }
 
         /// <summary>Drop in at a chosen place (the film does).</summary>
@@ -191,12 +212,6 @@ namespace WorldCreator.Studio
         {
             left = at;
             DropIn(false);
-        }
-
-        public void Reseed(int seed)
-        {
-            Seed = seed;
-            Rebuild();
         }
 
         public void BackToDrawing()
@@ -208,7 +223,13 @@ namespace WorldCreator.Studio
             Keep();
         }
 
-        private void ReadMouse(Mouse mouse)
+        private IEnumerable<MeshFilter> Walkable()
+        {
+            foreach (MeshFilter chunk in View.Chunks) yield return chunk;
+            if (OnGround) yield return ground.Land;
+        }
+
+        private void ReadMouse(Mouse mouse, Keyboard keys)
         {
             Vector2 at = mouse.position.ReadValue();
             Vector2 moved = mouse.delta.ReadValue();
@@ -217,51 +238,20 @@ namespace WorldCreator.Studio
             float wheel = mouse.scroll.ReadValue().y;
             if (wheel != 0f) Orbit.Zoom(Mathf.Sign(wheel));
 
-            if (mouse.leftButton.wasPressedThisFrame && !mouse.rightButton.isPressed) Press(at);
-            else if (mouse.leftButton.isPressed && Clay.IsStroking) Drag(at);
-            if (!mouse.leftButton.isPressed && Clay.IsStroking) Release();
-        }
-
-        /// <summary>The sheet drawn on is the world plane most square-on to the view, through the orbit centre.</summary>
-        private void Press(Vector2 screen)
-        {
-            Vector3 look = Orbit.Camera.transform.forward;
-            axis = Mathf.Abs(look.y) > 0.8f ? 1 : Mathf.Abs(look.x) > Mathf.Abs(look.z) ? 0 : 2;
-            planeAt = Orbit.Target[axis];
-            if (!OnSheet(screen, out Point3 p)) return;
-            Clay.Begin(new Stroke(Erasing ? StrokeMode.Erase : StrokeMode.Draw, axis, Config.BrushRadius, p));
-            stale = true;
-        }
-
-        private void Drag(Vector2 screen)
-        {
-            if (OnSheet(screen, out Point3 p)) stale |= Clay.Extend(p);
-        }
-
-        private void Release()
-        {
-            Clay.End();
-            stale = true;
-        }
-
-        private bool OnSheet(Vector2 screen, out Point3 point)
-        {
-            Vector3 normal = Vector3.zero;
-            normal[axis] = 1f;
-            var sheet = new Plane(normal, normal * planeAt);
-            Ray ray = Orbit.Camera.ScreenPointToRay(screen);
-            point = default;
-            if (!sheet.Raycast(ray, out float distance) || distance > 400f) return false;
-            Vector3 hit = ray.GetPoint(distance);
-            point = new Point3(hit.x, hit.y, hit.z).With(axis, planeAt);
-            return true;
+            if (mouse.leftButton.wasPressedThisFrame && !mouse.rightButton.isPressed) brush.Press(at, Erasing);
+            else if (mouse.leftButton.isPressed && Clay.IsStroking)
+                brush.Drag(at, keys != null && keys.shiftKey.isPressed, keys != null && keys.altKey.isPressed);
+            if (!mouse.leftButton.isPressed && Clay.IsStroking) brush.Release();
+            if (mouse.rightButton.isPressed || mouse.middleButton.isPressed) brush.Hide();
+            else brush.Show(at, Erasing);
         }
 
         public void Rebuild()
         {
             float started = Time.realtimeSinceStartup;
-            var parts = TownGenerator.Generate(Clay, Seed);
+            var parts = Builder.Update(Clay, Seed, OnGround, Clay.TakeDirty());
             View.Show(parts);
+            ground.Clear(OnGround ? Builder.Solid : (Func<int, int, int, bool>)null);
             Parts = parts;
             PartCount = parts.Count;
             HouseCount = 0;
@@ -299,9 +289,10 @@ namespace WorldCreator.Studio
             string text = Walker != null
                 ? Explorer.Help
                 : (Erasing ? "erasing   ·   " : "") +
-                  "drag to draw   ·   right-drag turns   ·   wheel zooms   ·   E erase   ·   " +
-                  "Ctrl+Z / Ctrl+Y undo, redo   ·   R new seed   ·   Space drops in or goes back, Shift+Space at the pointer   ·   M sound, - = volume   ·   H hide";
-            var line = new Rect(0, Screen.height - size * 2.6f, Screen.width, size * 2f);
+                  "drag builds on what you point at   ·   Shift pulls up   ·   Alt straight   ·   [ ] brush   ·   " +
+                  "right-drag turns   ·   wheel zooms\nE erase   ·   G ground   ·   Ctrl+Z / Ctrl+Y undo, redo   ·   " +
+                  "R new seed   ·   Space drops in or goes back, Shift+Space at the pointer   ·   M sound, - = volume   ·   H hide";
+            var line = new Rect(0, Screen.height - size * 4f, Screen.width, size * 3.4f);
             help.normal.textColor = new Color(0.1f, 0.05f, 0.1f, 0.45f);
             GUI.Label(new Rect(line.x + 1, line.y + 1, line.width, line.height), text, help);
             help.normal.textColor = new Color(1f, 0.94f, 0.86f, 0.75f);

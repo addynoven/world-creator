@@ -138,7 +138,7 @@ namespace WorldCreator.Town
             bool standing = ctx.Occ.Solid(ui, uj, uk); // something to stand on in front of this cell
             bool floor = y > b.J;
 
-            if (!floor && (standing || y == 0) && r < 0.45)
+            if (!floor && (standing || y == 0 || ctx.Ground && y == Streets.Level) && r < 0.45)
             {
                 AddDoor(ctx, id, b, st, f, c, y);
                 return;
