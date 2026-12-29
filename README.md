@@ -60,3 +60,8 @@ Film: run the build with `-film Films/town.mp4` (add `-batchmode` for no window)
 
 Build: menu `World Creator > Build Linux`. Frame times: run the build with `-benchmark <folder>`.
 The scene is empty on purpose; everything is made in code.
+
+## Licence
+
+Free for everyone to use, change and share, also in things you sell: [MIT](LICENSE).
+The sound recordings are CC0; see [CREDITS.md](CREDITS.md).
