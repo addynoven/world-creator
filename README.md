@@ -17,7 +17,11 @@ Play: `Builds/WorldCreator.x86_64` (double-click).
 | Walking | |
 |---|---|
 | WASD or arrows, mouse | walk, look |
-| Space | jump; hold in the air to glide |
+| Space | jump |
+| Shift+Space | very high jump |
+| Space again in the air, or F | fly (F again, or touching ground, stops) |
+| in flight: WASD | forward goes where you look, A/D sideways |
+| in flight: Space / C or Left Ctrl / Shift | up / down / faster |
 | Tab | back to drawing |
 
 The sheet you draw on is the world plane most square-on to the view: from the side strokes go up,

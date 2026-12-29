@@ -173,7 +173,7 @@ namespace WorldCreator.Studio
             if (help == null || help.fontSize != size)
                 help = new GUIStyle(GUI.skin.label) { alignment = TextAnchor.MiddleCenter, fontSize = size };
             string text = Walker != null
-                ? "WASD walks   ·   Space jumps, hold to glide   ·   mouse looks   ·   Tab draws again   ·   H hide"
+                ? Explorer.Help
                 : (Erasing ? "erasing   ·   " : "") +
                   "drag to draw   ·   right-drag turns   ·   wheel zooms   ·   E erase   ·   " +
                   "Ctrl+Z / Ctrl+Y undo, redo   ·   R new seed   ·   Space drops in   ·   H hide";

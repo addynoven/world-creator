@@ -4,12 +4,12 @@ using WorldCreator.Town;
 
 namespace WorldCreator.Explore
 {
-    /// <summary>A small walker: red coat, teal hat, yellow scarf that opens into wings when gliding.</summary>
+    /// <summary>A small walker: red coat, teal hat, yellow scarf that opens into wings in flight.</summary>
     internal sealed class Figure
     {
         public readonly Transform Root;
         private readonly Transform body, leftLeg, rightLeg, wings;
-        private float stride, open;
+        private float stride, open, shape;
 
         public Figure(Transform parent)
         {
@@ -42,16 +42,22 @@ namespace WorldCreator.Explore
             wings.localScale = Vector3.zero;
         }
 
-        public void Animate(float walked, bool grounded, bool gliding, float dt)
+        /// <param name="stretch">-1 crouching to jump, 0 normal, 1 shooting upwards.</param>
+        /// <param name="speed">Flight speed, 0 to 1; the figure leans into it.</param>
+        public void Animate(float walked, bool grounded, bool flying, float speed, float stretch, float hover, float dt)
         {
             stride += walked * 11f;
-            float swing = grounded && walked > 0.001f ? Mathf.Sin(stride) * 38f : grounded ? 0f : 22f;
+            bool walking = !flying && grounded && walked > 0.001f;
+            float swing = walking ? Mathf.Sin(stride) * 38f : grounded ? 0f : flying ? 12f : 22f;
             leftLeg.localRotation = Quaternion.Euler(swing, 0, 0);
-            rightLeg.localRotation = Quaternion.Euler(-swing, 0, 0);
-            body.localPosition = new Vector3(0, grounded && walked > 0.001f ? Mathf.Abs(Mathf.Cos(stride)) * 0.02f : 0, 0);
-            open = Mathf.MoveTowards(open, gliding ? 1f : 0f, dt * 5f);
+            rightLeg.localRotation = Quaternion.Euler(flying ? swing : -swing, 0, 0);
+            body.localPosition = new Vector3(0, walking ? Mathf.Abs(Mathf.Cos(stride)) * 0.02f : 0, 0);
+            open = Mathf.MoveTowards(open, flying ? 1f : 0f, dt * 5f);
             wings.localScale = Vector3.one * open;
-            Root.localRotation = Quaternion.Euler(gliding ? 24f * open : 0f, 0, 0);
+            shape = Mathf.Lerp(shape, stretch, 1f - Mathf.Exp(-22f * dt));
+            Root.localScale = new Vector3(1f - 0.14f * shape, 1f + 0.3f * shape, 1f - 0.14f * shape);
+            Root.localPosition = new Vector3(0, hover, 0);
+            Root.localRotation = Quaternion.Euler(open * (8f + 40f * speed), 0, 0);
         }
     }
 }

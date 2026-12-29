@@ -4,7 +4,6 @@ using System.Text;
 using NUnit.Framework;
 using WorldCreator.Clay;
 using WorldCreator.Core;
-using WorldCreator.Explore;
 using WorldCreator.Town;
 
 namespace WorldCreator.Tests
@@ -125,21 +124,6 @@ namespace WorldCreator.Tests
                             && b.K - 80 <= 0 && b.K + b.D - 80 > 0), "the middle of the eraser is empty");
             clay.Undo();
             CollectionAssert.AreEquivalent(town, Snapshot(clay, 9));
-        }
-
-        [Test]
-        public void HoldingJumpInTheAirGlides()
-        {
-            float falling = 0f, gliding = 0f;
-            for (int i = 0; i < 60; i++)
-            {
-                falling = Motion.Vertical(falling, false, false, false, 1f / 60f);
-                gliding = Motion.Vertical(gliding, false, false, true, 1f / 60f);
-            }
-            Assert.AreEqual(-Motion.GlideFall, gliding, 1e-4f);
-            Assert.Less(falling, -5f);
-            Assert.AreEqual(Motion.JumpSpeed, Motion.Vertical(-1.5f, true, true, true, 1f / 60f));
-            Assert.Less(Motion.Vertical(0f, true, false, false, 1f / 60f), 0f);
         }
 
         [Test]
