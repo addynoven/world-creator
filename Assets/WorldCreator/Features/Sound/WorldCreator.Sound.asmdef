@@ -1,0 +1,6 @@
+{
+    "name": "WorldCreator.Sound",
+    "rootNamespace": "WorldCreator.Sound",
+    "references": ["Unity.InputSystem"],
+    "autoReferenced": true
+}
