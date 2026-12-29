@@ -47,6 +47,8 @@ namespace WorldCreator.Studio
         private Ground ground;
         /// <summary>The town's parts, kept up to date tile by tile.</summary>
         public TownBuilder Builder { get; } = new TownBuilder();
+        /// <summary>A script holds the brush: the mouse and keys are left alone.</summary>
+        public bool Scripted;
         /// <summary>The town stands on the land (G), or floats.</summary>
         public bool OnGround { get; private set; } = true;
         private GUIStyle help;
@@ -158,6 +160,11 @@ namespace WorldCreator.Studio
             townSounds.Tick(Orbit.Camera.transform.position, Walker != null);
             Keyboard keys = Keyboard.current;
             Mouse mouse = Mouse.current;
+            if (Scripted)
+            {
+                keys = null;
+                mouse = null;
+            }
             if (Walker != null)
             {
                 if (keys != null && keys.hKey.wasPressedThisFrame) HelpShown = !HelpShown;

@@ -72,6 +72,7 @@ namespace WorldCreator.Studio
             Application.targetFrameRate = -1;
             studio.Orbit.Camera.enabled = false; // rendered by hand, once a frame
             mark = new BrushMark();
+            studio.Scripted = true;
             Time.captureFramerate = 60;
 
             // The finished city first, so the best picture is at the start.
