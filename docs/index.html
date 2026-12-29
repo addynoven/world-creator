@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>World Creator: Drag to build a city. Then drop in.</title>
+<meta name="description" content="A calm building toy with no money and no missions.">
+<meta property="og:type" content="website">
+<meta property="og:title" content="World Creator">
+<meta property="og:description" content="Drag to build a city. Then drop in. A calm building toy with no money and no missions.">
+<meta property="og:url" content="https://addynoven.github.io/world-creator/">
+<meta property="og:image" content="https://addynoven.github.io/world-creator/media/banner.jpg">
+<meta property="og:image:width" content="1600">
+<meta property="og:image:height" content="720">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght,SOFT@9..144,400..600,100&display=swap">
+<style>
+:root { color-scheme: dark }
+* { box-sizing: border-box }
+body { margin: 0; min-height: 100svh; display: grid; place-content: center; justify-items: center; gap: 28px;
+  padding: 40px 20px; background: #33203a; color: #fff3e6; font: 400 19px/1.5 Fraunces, Georgia, serif; text-align: center }
+h1 { margin: 0; font-size: clamp(44px, 8vw, 84px); font-weight: 500; line-height: 1; letter-spacing: -.025em }
+p { margin: 12px 0 0; text-wrap: balance }
+video { display: block; width: min(1120px, 100%, calc((100svh - 330px) * 16 / 9)); min-width: min(100%, 560px);
+  aspect-ratio: 16 / 9; border-radius: 12px; background: #000 }
+nav { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px 28px }
+a { color: inherit; text-underline-offset: 5px; text-decoration-thickness: 1px; padding: 8px 0 }
+a:hover { text-decoration-thickness: 2px }
+a:focus-visible, video:focus-visible { outline: 2px solid; outline-offset: 4px; border-radius: 4px }
+</style>
+</head>
+<body>
+<header><h1>World Creator</h1><p>Drag to build a city. Then drop in.</p></header>
+<video controls playsinline preload="metadata" poster="media/roofs.jpg" src="media/gameplay.mp4" aria-label="World Creator gameplay video, with sound"></video>
+<nav><a href="https://github.com/addynoven/world-creator">Get the game on GitHub</a><a href="https://github.com/addynoven/world-creator/issues">Tell me what you think</a></nav>
+</body>
+</html>

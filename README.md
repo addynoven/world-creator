@@ -1,5 +1,5 @@
 <p align="center">
-  <a href="docs/media/gameplay.mp4"><img src="docs/media/banner.jpg" alt="World Creator. Drag to build a city. Then drop in. A small city with red roofs and a tall tower at dusk."></a>
+  <a href="https://addynoven.github.io/world-creator/"><img src="docs/media/banner.jpg" alt="World Creator. Drag to build a city. Then drop in. A small city with red roofs and a tall tower at dusk."></a>
 </p>
 
 <p align="center">
@@ -8,7 +8,7 @@
 </p>
 
 <p align="center">
-  <a href="docs/media/gameplay.mp4"><b>▶ Watch the gameplay video</b> (63 s, with sound)</a> ·
+  <a href="https://addynoven.github.io/world-creator/"><b>▶ Watch the gameplay video</b> (63 s, with sound)</a> ·
   <a href="#play-it">Play it</a> ·
   <a href="#controls">Controls</a>
 </p>
