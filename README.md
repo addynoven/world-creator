@@ -13,6 +13,8 @@ Play: `Builds/calm/WorldCreator.x86_64` (double-click).
 | R | new seed |
 | Space | drop in: the first time at the pointer, later where you left with Tab (same view, flying if you were) |
 | Shift+Space | drop in at the pointer, somewhere new |
+| M | sound off and on |
+| - / = | quieter / louder (remembered; also while walking) |
 | H | hide the help line |
 
 | Walking | |
@@ -42,6 +44,7 @@ Assets/WorldCreator/
   Features/Scenery/   chunk meshes, shaders, sky, light
   Features/Studio/    drawing screen, camera, help line, benchmark
   Features/Explore/   the walker
+  Features/Sound/     mixer, music, wind, steps, birds (knows nothing of the town)
   Tests/EditMode/
 ```
 

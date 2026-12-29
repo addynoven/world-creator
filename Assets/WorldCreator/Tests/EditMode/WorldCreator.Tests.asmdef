@@ -6,6 +6,7 @@
         "WorldCreator.Clay",
         "WorldCreator.Town",
         "WorldCreator.Explore",
+        "WorldCreator.Sound",
         "UnityEngine.TestRunner",
         "UnityEditor.TestRunner"
     ],

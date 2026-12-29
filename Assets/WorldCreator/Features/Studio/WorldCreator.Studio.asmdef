@@ -7,6 +7,7 @@
         "WorldCreator.Town",
         "WorldCreator.Scenery",
         "WorldCreator.Explore",
+        "WorldCreator.Sound",
         "Unity.InputSystem"
     ],
     "autoReferenced": true

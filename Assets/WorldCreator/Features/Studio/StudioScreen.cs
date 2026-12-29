@@ -6,6 +6,7 @@ using WorldCreator.Clay;
 using WorldCreator.Core;
 using WorldCreator.Explore;
 using WorldCreator.Scenery;
+using WorldCreator.Sound;
 using WorldCreator.Town;
 
 namespace WorldCreator.Studio
@@ -25,6 +26,8 @@ namespace WorldCreator.Studio
         public int PartCount { get; private set; }
         public int HouseCount { get; private set; }
         public float LastRebuildMs { get; private set; }
+
+        public Soundscape Sound { get; private set; }
 
         /// <summary>Set while walking about; null while drawing.</summary>
         public Explorer Walker { get; private set; }
@@ -56,6 +59,9 @@ namespace WorldCreator.Studio
             Orbit = new OrbitCamera(camera);
             keep = SaveFile();
             Load();
+            bool own = Environment.GetCommandLineArgs() is string[] args &&
+                       (Array.IndexOf(args, "-film") >= 0 || Array.IndexOf(args, "-benchmark") >= 0);
+            Sound = Soundscape.Open(!own, own ? 9 : 0);
         }
 
         /// <summary>Film and benchmark runs, and the Editor, have their own: never the player's.</summary>
@@ -123,6 +129,8 @@ namespace WorldCreator.Studio
                 if (keys != null && keys.hKey.wasPressedThisFrame) HelpShown = !HelpShown;
                 if (keys != null && keys.tabKey.wasPressedThisFrame) BackToDrawing();
                 View.Tick();
+                if (Walker != null)
+                    Sound.Move(Walker.Speed, Walker.Height01, Walker.Flying, Walker.Stepped);
                 return;
             }
             if (keys != null) ReadKeys(keys);
@@ -130,6 +138,7 @@ namespace WorldCreator.Studio
             Orbit.Tick(Time.unscaledDeltaTime);
             if (stale && (!Clay.IsStroking || Time.unscaledTime - lastRebuild >= RebuildEvery)) Rebuild();
             View.Tick();
+            Sound.Move(0f, 0f, false, 0f);
             if (unsaved && !stale && !Clay.IsStroking) Keep();
         }
 
@@ -244,7 +253,7 @@ namespace WorldCreator.Studio
                 ? Explorer.Help
                 : (Erasing ? "erasing   ·   " : "") +
                   "drag to draw   ·   right-drag turns   ·   wheel zooms   ·   E erase   ·   " +
-                  "Ctrl+Z / Ctrl+Y undo, redo   ·   R new seed   ·   Space drops in or goes back, Shift+Space at the pointer   ·   H hide";
+                  "Ctrl+Z / Ctrl+Y undo, redo   ·   R new seed   ·   Space drops in or goes back, Shift+Space at the pointer   ·   M sound, - = volume   ·   H hide";
             var line = new Rect(0, Screen.height - size * 2.6f, Screen.width, size * 2f);
             help.normal.textColor = new Color(0.1f, 0.05f, 0.1f, 0.45f);
             GUI.Label(new Rect(line.x + 1, line.y + 1, line.width, line.height), text, help);

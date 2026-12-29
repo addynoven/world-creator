@@ -15,7 +15,7 @@ namespace WorldCreator.Explore
 
         /// <summary>The help line while walking.</summary>
         public const string Help = "WASD move   ·   Space jumps, Shift+Space high   ·   " +
-                                   "Space again or F flies (Space up, C down, Shift fast)   ·   Tab draws   ·   H hide";
+                                   "Space again or F flies (Space up, C down, Shift fast)   ·   Tab draws   ·   M sound, - = volume   ·   H hide";
 
         private readonly List<MeshCollider> colliders = new List<MeshCollider>();
         private Camera view;
