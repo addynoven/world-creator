@@ -20,13 +20,13 @@ namespace WorldCreator.Scenery
             sun.shadowStrength = 1f;
             sun.transform.rotation = Quaternion.LookRotation(-toSun);
 
-            Set("_SkyTop", 0x284a74);
-            Set("_SkyMid", 0xb9728a);
+            Set("_SkyTop", 0x5b4a80);
+            Set("_SkyMid", 0xa8708f);
             Set("_SkyHorizon", 0xffa850);
-            Set("_FogCool", 0x6d78a8);
-            Set("_Mist", 0xa9879e);
-            Set("_ShadeSky", 0x5f7cb0);
-            Set("_ShadeGround", 0x4a4470);
+            Set("_Dusk", 0xc08496);
+            Set("_Mist", 0xae829a);
+            Set("_ShadeSky", 0x8a75ac);
+            Set("_ShadeGround", 0x5a426a);
             Shader.SetGlobalVector("_SunColor", (Vector4)(Rgb(0xffc486).linear * 1.6f));
             Shader.SetGlobalVector("_SunDirection", toSun);
             Shader.SetGlobalFloat("_FogStart", 48f);

@@ -49,7 +49,7 @@ Shader "WorldCreator/Sky"
 
                 float toSun = saturate(dot(d, sunDir));
                 float warmSide = saturate(dot(flat, normalize(sunDir.xz)) * 0.5 + 0.5);
-                col = lerp(col, _SkyHorizon.rgb * 1.2, pow(warmSide, 3.0) * smoothstep(0.55, -0.02, d.y) * 0.8);
+                col = lerp(col, _SkyHorizon.rgb * 1.2, pow(warmSide, 6.0) * smoothstep(0.55, -0.02, d.y) * 0.8);
                 col += _SunColor.rgb * (pow(toSun, 6.0) * 0.3 + pow(toSun, 90.0) * 0.35);
                 col = lerp(col, float3(1.6, 1.25, 0.8), smoothstep(0.99935, 0.99965, toSun));
 
@@ -63,7 +63,7 @@ Shader "WorldCreator/Sky"
                 col = lerp(col, lerp(cloudLit, cloudShade, under * 0.75), cloud * 0.88);
 
                 // Ridges, far to near: each darker and lower than the one behind it.
-                float3 ridgeInk = float3(0.035, 0.05, 0.095);
+                float3 ridgeInk = float3(0.07, 0.035, 0.085);
                 float far = 0.035 + Ridge(flat, 3.0, 2.0) * 0.14;
                 float3 layer = lerp(lerp(haze, ridgeInk, 0.22), haze, smoothstep(0.04, -0.07, d.y) * 0.7);
                 col = lerp(col, layer, smoothstep(0.0015, -0.0015, d.y - far));

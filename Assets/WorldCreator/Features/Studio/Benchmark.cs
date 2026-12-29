@@ -82,6 +82,14 @@ namespace WorldCreator.Studio
             result += $"while drawing: {Summary(frames)}, slowest rebuild {rebuild:F1} ms\n";
 
             yield return new WaitForSeconds(2f);
+            // The sky all round, from among the roofs, looking a little up.
+            var shot = new Snapshot(960, 540);
+            for (int way = 0; way < 8; way++)
+            {
+                studio.Orbit.Place(way * 45f, -6f, 46f, Vector3.zero);
+                shot.Save(studio.Orbit.Camera, Path.Combine(folder, $"sky{way}.png"));
+            }
+            studio.Orbit.Place(-24f, 14f, 46f, Vector3.zero);
             ScreenCapture.CaptureScreenshot(Path.Combine(folder, "benchmark.png"));
             yield return new WaitForSeconds(1f);
             File.WriteAllText(Path.Combine(folder, "benchmark.txt"), result);

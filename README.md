@@ -2,7 +2,7 @@
 
 Build a small world from above, then drop in and explore. Working title. Engine: Unity 6000.7.1f1 (URP).
 
-Play: `Builds/WorldCreator.x86_64` (double-click).
+Play: `Builds/calm/WorldCreator.x86_64` (double-click).
 
 | Drawing | |
 |---|---|

@@ -2,7 +2,7 @@
 #define WORLDCREATOR_ATMOSPHERE_INCLUDED
 
 // Set from Atmosphere.cs. One palette shared by the sky, the fog and the light.
-float4 _SkyTop, _SkyMid, _SkyHorizon, _SunColor, _FogCool, _Mist, _ShadeSky, _ShadeGround;
+float4 _SkyTop, _SkyMid, _SkyHorizon, _SunColor, _Dusk, _Mist, _ShadeSky, _ShadeGround;
 float4 _SunDirection;
 float _FogStart, _FogDensity;
 
@@ -35,13 +35,13 @@ float Fbm2(float2 p)
     return v;
 }
 
-// The colour the air has when looking along dir: warm towards the sun, cool away from it.
+// The colour the air has when looking along dir: one rose dusk all round, with a warm glow by the sun.
 float3 HazeColor(float3 dir)
 {
     float2 flat = normalize(dir.xz + 1e-5);
     float2 sun = normalize(_SunDirection.xz + 1e-5);
     float toSun = saturate(dot(flat, sun) * 0.5 + 0.5);
-    return lerp(_FogCool.rgb, _SkyHorizon.rgb, pow(toSun, 2.4));
+    return lerp(_Dusk.rgb, _SkyHorizon.rgb, pow(toSun, 5.0));
 }
 
 float3 ApplyHaze(float3 color, float3 positionWS)

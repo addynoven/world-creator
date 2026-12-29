@@ -28,7 +28,7 @@ namespace WorldCreator.Editor
         [MenuItem("World Creator/Build Linux")]
         public static void BuildLinux()
         {
-            string folder = Path.GetFullPath("Builds");
+            string folder = Path.GetFullPath("Builds/calm");
             Directory.CreateDirectory(folder);
             BuildReport report = BuildPipeline.BuildPlayer(new BuildPlayerOptions
             {
