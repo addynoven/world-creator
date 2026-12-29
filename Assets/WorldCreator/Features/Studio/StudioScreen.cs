@@ -1,3 +1,5 @@
+using System;
+using System.IO;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using WorldCreator.Clay;
@@ -34,6 +36,9 @@ namespace WorldCreator.Studio
         private int axis;
         private float planeAt;
         private GUIStyle help;
+        /// <summary>The file the town is kept in.</summary>
+        private string keep;
+        private bool unsaved;
 
         public static StudioScreen Open() => new GameObject("Studio").AddComponent<StudioScreen>();
 
@@ -49,7 +54,63 @@ namespace WorldCreator.Studio
             Clay = new ClayField();
             View = new TownView();
             Orbit = new OrbitCamera(camera);
+            keep = SaveFile();
+            Load();
         }
+
+        /// <summary>Film and benchmark runs, and the Editor, have their own: never the player's.</summary>
+        private static string SaveFile()
+        {
+            string[] args = Environment.GetCommandLineArgs();
+            foreach (string run in new[] { "-film", "-benchmark" })
+            {
+                int at = Array.IndexOf(args, run);
+                if (at < 0 || at + 1 >= args.Length) continue;
+                string own = args[at + 1] + ".town";
+                File.Delete(own);
+                return own;
+            }
+            return Path.Combine(Application.persistentDataPath, Application.isEditor ? "editor-town.txt" : "town.txt");
+        }
+
+        private void Load()
+        {
+            Save save = Save.FromFile(keep);
+            if (save == null) return;
+            Seed = save.Seed;
+            Clay.Load(save.Strokes);
+            if (save.Spot is SavedSpot at)
+                left = new Spot
+                {
+                    Position = new Vector3(at.X, at.Y, at.Z), Yaw = at.Yaw, Pitch = at.Pitch, Facing = at.Facing,
+                    Flying = at.Flying
+                };
+            Rebuild();
+            unsaved = false;
+        }
+
+        private void Keep()
+        {
+            unsaved = false;
+            Spot? at = Walker != null ? Walker.Here : left;
+            var save = new Save { Seed = Seed, Strokes = Clay.Strokes() };
+            if (at is Spot s)
+                save.Spot = new SavedSpot
+                {
+                    X = s.Position.x, Y = s.Position.y, Z = s.Position.z, Yaw = s.Yaw, Pitch = s.Pitch,
+                    Facing = s.Facing, Flying = s.Flying
+                };
+            try
+            {
+                save.ToFile(keep);
+            }
+            catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
+            {
+                Debug.LogWarning("The town could not be saved: " + e.Message);
+            }
+        }
+
+        private void OnApplicationQuit() => Keep();
 
         private void Start() => Benchmark.StartIfAsked(this);
 
@@ -69,6 +130,7 @@ namespace WorldCreator.Studio
             Orbit.Tick(Time.unscaledDeltaTime);
             if (stale && (!Clay.IsStroking || Time.unscaledTime - lastRebuild >= RebuildEvery)) Rebuild();
             View.Tick();
+            if (unsaved && !stale && !Clay.IsStroking) Keep();
         }
 
         private void ReadKeys(Keyboard keys)
@@ -82,7 +144,7 @@ namespace WorldCreator.Studio
             if (keys.hKey.wasPressedThisFrame) HelpShown = !HelpShown;
             if (keys.rKey.wasPressedThisFrame)
             {
-                Seed = Random.Range(0, 16384);
+                Seed = UnityEngine.Random.Range(0, 16384);
                 stale = true;
             }
         }
@@ -104,6 +166,7 @@ namespace WorldCreator.Studio
             left = Walker.Here;
             Walker.Leave();
             Walker = null;
+            Keep();
         }
 
         private void ReadMouse(Mouse mouse)
@@ -168,6 +231,7 @@ namespace WorldCreator.Studio
             LastRebuildMs = (Time.realtimeSinceStartup - started) * 1000f;
             lastRebuild = Time.unscaledTime;
             stale = false;
+            unsaved = true;
         }
 
         private void OnGUI()

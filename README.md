@@ -25,6 +25,9 @@ Play: `Builds/WorldCreator.x86_64` (double-click).
 | in flight: Space / C or Left Ctrl / Shift | up / down / faster |
 | Tab | back to drawing |
 
+The town and your spot are kept by themselves (`town.txt` in Unity's persistent data folder) and are
+there again next time.
+
 The sheet you draw on is the world plane most square-on to the view: from the side strokes go up,
 looking steeply down they spread flat.
 

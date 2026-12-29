@@ -97,6 +97,25 @@ namespace WorldCreator.Clay
             current = null;
         }
 
+        /// <summary>The strokes that are standing, oldest first: all it takes to make this clay again.</summary>
+        public List<Stroke> Strokes()
+        {
+            var strokes = new List<Stroke>(done.Count);
+            foreach (Edit edit in done) strokes.Add(edit.Stroke);
+            return strokes;
+        }
+
+        /// <summary>Lay saved strokes onto the clay, in order.</summary>
+        public void Load(IEnumerable<Stroke> strokes)
+        {
+            foreach (Stroke stroke in strokes)
+            {
+                if (stroke.Points.Count == 0) continue;
+                Begin(stroke);
+                End();
+            }
+        }
+
         public bool Undo()
         {
             End();
