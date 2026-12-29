@@ -11,7 +11,8 @@ Play: `Builds/WorldCreator.x86_64` (double-click).
 | E | erase on and off |
 | Ctrl+Z / Ctrl+Y | undo / redo |
 | R | new seed |
-| Space | drop in at the pointer |
+| Space | drop in: the first time at the pointer, later where you left with Tab (same view, flying if you were) |
+| Shift+Space | drop in at the pointer, somewhere new |
 | H | hide the help line |
 
 | Walking | |

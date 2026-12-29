@@ -27,6 +27,8 @@ namespace WorldCreator.Studio
         /// <summary>Set while walking about; null while drawing.</summary>
         public Explorer Walker { get; private set; }
 
+        /// <summary>Where the walker was when Tab was last pressed.</summary>
+        private Spot? left;
         private bool stale;
         private float lastRebuild;
         private int axis;
@@ -75,7 +77,7 @@ namespace WorldCreator.Studio
             if (ctrl && keys.zKey.wasPressedThisFrame) stale |= Clay.Undo();
             if (ctrl && keys.yKey.wasPressedThisFrame) stale |= Clay.Redo();
             if (ctrl) return;
-            if (keys.spaceKey.wasPressedThisFrame) DropIn();
+            if (keys.spaceKey.wasPressedThisFrame) DropIn(keys.shiftKey.isPressed);
             if (keys.eKey.wasPressedThisFrame) Erasing = !Erasing;
             if (keys.hKey.wasPressedThisFrame) HelpShown = !HelpShown;
             if (keys.rKey.wasPressedThisFrame)
@@ -85,19 +87,21 @@ namespace WorldCreator.Studio
             }
         }
 
-        private void DropIn()
+        /// <param name="anew">Start under the pointer instead of where you left.</param>
+        public void DropIn(bool anew)
         {
             Clay.End();
             if (stale) Rebuild();
             Vector2 pointer = Mouse.current != null
                 ? Mouse.current.position.ReadValue()
                 : new Vector2(Screen.width / 2f, Screen.height / 2f);
-            Walker = Explorer.Enter(Orbit.Camera, pointer, View.Chunks);
+            Walker = Explorer.Enter(Orbit.Camera, pointer, View.Chunks, anew ? null : left);
         }
 
         public void BackToDrawing()
         {
             if (Walker == null) return;
+            left = Walker.Here;
             Walker.Leave();
             Walker = null;
         }
@@ -176,7 +180,7 @@ namespace WorldCreator.Studio
                 ? Explorer.Help
                 : (Erasing ? "erasing   ·   " : "") +
                   "drag to draw   ·   right-drag turns   ·   wheel zooms   ·   E erase   ·   " +
-                  "Ctrl+Z / Ctrl+Y undo, redo   ·   R new seed   ·   Space drops in   ·   H hide";
+                  "Ctrl+Z / Ctrl+Y undo, redo   ·   R new seed   ·   Space drops in or goes back, Shift+Space at the pointer   ·   H hide";
             var line = new Rect(0, Screen.height - size * 2.6f, Screen.width, size * 2f);
             help.normal.textColor = new Color(0.1f, 0.05f, 0.1f, 0.45f);
             GUI.Label(new Rect(line.x + 1, line.y + 1, line.width, line.height), text, help);

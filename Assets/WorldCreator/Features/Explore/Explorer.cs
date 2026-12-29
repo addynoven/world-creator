@@ -34,18 +34,41 @@ namespace WorldCreator.Explore
         public bool Flying => pilot.Flying;
         public float Pitch => pitch;
         public int Returns { get; private set; }
+        /// <summary>How fast the walker is moving, in units a second.</summary>
+        public float Speed { get; private set; }
+        /// <summary>Height above the lowest piece of the ground.</summary>
+        public float Height01 => Mathf.InverseLerp(lowest, ceiling, Position.y);
+        /// <summary>Ground covered on foot since the last frame.</summary>
+        public float Stepped { get; private set; }
 
-        /// <summary>Drop in under the pointer. Returns null if there is nothing to stand on.</summary>
-        public static Explorer Enter(Camera view, Vector2 pointer, IEnumerable<MeshFilter> ground)
+        /// <summary>Set to steer by something other than the keyboard and mouse.</summary>
+        public System.Func<Controls> Drive;
+
+        /// <summary>Where you are now, to come back to.</summary>
+        public Spot Here => new Spot
+        {
+            Position = returning ? safe : Position,
+            Yaw = yaw,
+            Pitch = pitch,
+            Facing = facing,
+            Flying = pilot.Flying
+        };
+
+        /// <summary>
+        /// Back to the spot <paramref name="from"/>, or else drop in under the pointer. Returns null if there
+        /// is nothing to stand on.
+        /// </summary>
+        public static Explorer Enter(Camera view, Vector2 pointer, IEnumerable<MeshFilter> ground,
+            Spot? from = null)
         {
             var explorer = new GameObject("Explorer").AddComponent<Explorer>();
             explorer.view = view;
-            if (explorer.Begin(pointer, ground)) return explorer;
+            if (explorer.Begin(pointer, ground, from)) return explorer;
             explorer.Leave();
             return null;
         }
 
-        private bool Begin(Vector2 pointer, IEnumerable<MeshFilter> ground)
+        private bool Begin(Vector2 pointer, IEnumerable<MeshFilter> ground, Spot? from)
         {
             lowest = float.MaxValue;
             Bounds all = default;
@@ -64,11 +87,14 @@ namespace WorldCreator.Explore
             ceiling = all.max.y + 25f;
             floor = all.min.y - 14f;
             Physics.SyncTransforms();
-            if (colliders.Count == 0 || !Landing(pointer, out Vector3 spot)) return false;
+            if (colliders.Count == 0) return false;
+            Vector3 spot = default;
+            bool back2 = from.HasValue && Return.Find(from.Value.Position, from.Value.Flying, out spot);
+            if (!back2 && !Landing(pointer, out spot)) return false;
 
             var go = new GameObject("Walker");
             go.transform.SetParent(transform, false);
-            go.transform.position = spot + Vector3.up * 0.6f; // a little drop in
+            go.transform.position = back2 ? spot : spot + Vector3.up * 0.6f; // the first time, a little drop in
             body = go.AddComponent<CharacterController>();
             body.height = Height;
             body.radius = 0.12f;
@@ -79,7 +105,18 @@ namespace WorldCreator.Explore
             body.minMoveDistance = 0f;
             figure = new Figure(go.transform);
             safe = spot;
-            yaw = facing = OpenSide(spot + Vector3.up * 0.6f, view.transform.eulerAngles.y);
+            if (back2)
+            {
+                Spot left = from.Value;
+                yaw = left.Yaw;
+                pitch = left.Pitch;
+                facing = left.Facing;
+                pilot.Flying = left.Flying;
+                pilot.LeftGround = left.Flying && !Return.Stands(spot);
+                go.transform.rotation = Quaternion.Euler(0, facing, 0);
+                grounding = 0f;
+            }
+            else yaw = facing = OpenSide(spot + Vector3.up * 0.6f, view.transform.eulerAngles.y);
             oldNear = view.nearClipPlane;
             view.nearClipPlane = 0.08f;
             veil = new Texture2D(1, 1);
@@ -165,27 +202,20 @@ namespace WorldCreator.Explore
 
         private void Update()
         {
-            Keyboard keys = Keyboard.current;
-            Mouse mouse = Mouse.current;
-            if (body == null || keys == null) return;
+            if (body == null || Drive == null && Keyboard.current == null) return;
             float dt = Mathf.Min(Time.deltaTime, 1f / 30f);
+            Controls input = Drive != null ? Drive() : Controls.Read();
 
-            if (mouse != null)
-            {
-                Vector2 look = mouse.delta.ReadValue();
-                yaw += look.x * 0.14f;
-                pitch -= look.y * 0.12f;
-                pitch = pilot.Flying
-                    ? Mathf.Clamp(pitch, -80f, 80f)
-                    // Coming out of flight the view swings back gently instead of snapping.
-                    : Mathf.Clamp(pitch, Mathf.Min(-35f, pitch + 120f * dt), Mathf.Max(75f, pitch - 120f * dt));
-            }
+            yaw += input.Turn.x;
+            pitch += input.Turn.y;
+            pitch = pilot.Flying
+                ? Mathf.Clamp(pitch, -80f, 80f)
+                // Coming out of flight the view swings back gently instead of snapping.
+                : Mathf.Clamp(pitch, Mathf.Min(-35f, pitch + 120f * dt), Mathf.Max(75f, pitch - 120f * dt));
 
-            var stick = new Vector2(
-                Axis(keys.dKey.isPressed || keys.rightArrowKey.isPressed, keys.aKey.isPressed || keys.leftArrowKey.isPressed),
-                Axis(keys.wKey.isPressed || keys.upArrowKey.isPressed, keys.sKey.isPressed || keys.downArrowKey.isPressed));
-            bool space = keys.spaceKey.isPressed;
-            bool shift = keys.shiftKey.isPressed;
+            Vector2 stick = input.Stick;
+            bool space = input.Space;
+            bool shift = input.Shift;
 
             // Just put back: stand still until the keys are let go, or a held one walks you off again.
             settling &= stick != Vector2.zero || space;
@@ -198,8 +228,8 @@ namespace WorldCreator.Explore
 
             bool grounded = body.isGrounded;
             bool wasFlying = pilot.Flying;
-            Jump jump = Motion.Step(ref pilot, grounded, space, keys.spaceKey.wasPressedThisFrame && !settling, shift,
-                keys.fKey.wasPressedThisFrame && !settling, dt);
+            Jump jump = Motion.Step(ref pilot, grounded, space, input.SpacePressed && !settling, shift,
+                input.FlyPressed && !settling, dt);
 
             Vector3 move = Quaternion.Euler(0, yaw, 0) * new Vector3(stick.x, 0, stick.y).normalized;
             if (pilot.Flying)
@@ -210,7 +240,7 @@ namespace WorldCreator.Explore
                     crouching = 0f;
                 }
                 flight = Motion.Fly(flight, stick, yaw, pitch, space && pilot.SpaceReady,
-                    keys.cKey.isPressed || keys.leftCtrlKey.isPressed, shift, dt);
+                    input.Sink, shift, dt);
                 flight = Motion.Limit(flight, Position, centre, radius, floor, ceiling);
             }
             else
@@ -236,6 +266,9 @@ namespace WorldCreator.Explore
                 flight.y = Mathf.Min(flight.y, 0f);
             }
 
+            Speed = (Position - before).magnitude / Mathf.Max(dt, 1e-4f);
+            Stepped = body.isGrounded && !pilot.Flying ? walked.magnitude : 0f;
+
             if (move != Vector3.zero)
                 facing = Mathf.MoveTowardsAngle(facing, Mathf.Atan2(move.x, move.z) * Mathf.Rad2Deg, 620f * dt);
             body.transform.rotation = Quaternion.Euler(0, facing, 0);
@@ -251,8 +284,6 @@ namespace WorldCreator.Explore
             ComeBack(dt);
             Follow(dt);
         }
-
-        private static float Axis(bool plus, bool minus) => (plus ? 1f : 0f) - (minus ? 1f : 0f);
 
         /// <summary>Only places with ground all around count, so you are not put back on an edge.</summary>
         private void Remember(float dt)
